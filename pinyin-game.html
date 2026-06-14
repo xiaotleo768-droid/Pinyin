@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>拼音森林小游戏</title>
+  <style>
+    :root {
+      --bg: oklch(0.97 0.018 168);
+      --surface: oklch(1 0 0);
+      --surface-soft: oklch(0.95 0.035 173);
+      --ink: oklch(0.23 0.046 245);
+      --muted: oklch(0.42 0.035 245);
+      --line: oklch(0.87 0.025 178);
+      --green: oklch(0.55 0.17 151);
+      --green-dark: oklch(0.42 0.135 151);
+      --yellow: oklch(0.84 0.16 86);
+      --coral: oklch(0.69 0.17 32);
+      --blue: oklch(0.68 0.12 227);
+      --violet: oklch(0.65 0.13 305);
+      --shadow: 0 8px 0 oklch(0.72 0.055 165);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 18%, oklch(0.92 0.09 84) 0 84px, transparent 86px),
+        radial-gradient(circle at 92% 12%, oklch(0.9 0.07 220) 0 110px, transparent 112px),
+        linear-gradient(180deg, oklch(0.96 0.035 176), var(--bg));
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", Arial, sans-serif;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .game-shell {
+      width: min(1180px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: 22px 0 30px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 210px;
+      gap: 20px;
+      align-items: center;
+      padding: 24px;
+      border: 2px solid oklch(0.84 0.055 170);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 36px;
+      line-height: 1.15;
+      text-wrap: balance;
+    }
+
+    .hero p {
+      max-width: 56ch;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 17px;
+    }
+
+    .source-note {
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      margin-top: 14px;
+      padding: 5px 11px;
+      border: 1px solid oklch(0.79 0.06 151);
+      border-radius: 999px;
+      color: oklch(0.33 0.09 151);
+      background: oklch(0.92 0.075 151);
+      font-size: 14px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .source-note:focus-visible {
+      outline: 4px solid oklch(0.86 0.12 151);
+      outline-offset: 3px;
+    }
+
+    .mascot {
+      width: 100%;
+      aspect-ratio: 1;
+    }
+
+    .tab-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin: 22px 0;
+    }
+
+    .tab-button {
+      min-height: 64px;
+      border: 0;
+      border-radius: var(--radius);
+      color: #fff;
+      background: var(--green);
+      box-shadow: 0 7px 0 var(--green-dark);
+      cursor: pointer;
+      font-size: 24px;
+      font-weight: 800;
+      transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+    }
+
+    .tab-button:hover,
+    .tab-button:focus-visible {
+      background: oklch(0.6 0.18 151);
+      outline: 4px solid oklch(0.86 0.12 151);
+      outline-offset: 3px;
+      transform: translateY(-2px);
+    }
+
+    .tab-button:active,
+    .tab-button.active {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 var(--green-dark);
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .tile-panel,
+    .stage {
+      border: 2px solid var(--line);
+      border-radius: var(--radius);
+      background: color-mix(in oklch, var(--surface) 86%, var(--surface-soft));
+    }
+
+    .tile-panel {
+      min-height: 430px;
+      padding: 18px;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .panel-title h2 {
+      margin: 0;
+      font-size: 23px;
+      line-height: 1.25;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: oklch(0.3 0.09 151);
+      background: oklch(0.91 0.08 151);
+      font-size: 14px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+      gap: 12px;
+    }
+
+    .pinyin-card {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 86px;
+      border: 2px solid transparent;
+      border-radius: var(--radius);
+      color: var(--ink);
+      background: var(--surface);
+      box-shadow: 0 4px 0 color-mix(in oklch, var(--card-color) 50%, oklch(0.7 0.02 170));
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 170ms ease, border-color 170ms ease, box-shadow 170ms ease;
+    }
+
+    .pinyin-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, color-mix(in oklch, var(--card-color) 58%, #fff), transparent 62%);
+      opacity: 0.8;
+    }
+
+    .pinyin-card span {
+      position: relative;
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .pinyin-card:hover,
+    .pinyin-card:focus-visible {
+      border-color: var(--green);
+      outline: none;
+      transform: translateY(-3px) scale(1.03);
+    }
+
+    .pinyin-card.selected {
+      border-color: var(--coral);
+      transform: translateY(-4px) scale(1.06);
+      box-shadow: 0 7px 0 color-mix(in oklch, var(--coral) 72%, #784c1e);
+    }
+
+    .stage {
+      position: sticky;
+      top: 14px;
+      min-height: 430px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .big-card {
+      display: grid;
+      place-items: center;
+      width: min(230px, 82%);
+      aspect-ratio: 1;
+      margin: 14px auto;
+      border: 3px solid color-mix(in oklch, var(--active-color) 70%, #fff);
+      border-radius: 18px;
+      background:
+        radial-gradient(circle at 70% 22%, color-mix(in oklch, var(--active-color) 50%, #fff) 0 22px, transparent 23px),
+        linear-gradient(135deg, color-mix(in oklch, var(--active-color) 62%, #fff), #fff 68%);
+      box-shadow: 0 8px 0 color-mix(in oklch, var(--active-color) 50%, oklch(0.62 0.03 160));
+      transition: transform 190ms ease;
+    }
+
+    .big-card.pop {
+      transform: scale(1.08);
+    }
+
+    .big-symbol {
+      font-size: 82px;
+      font-weight: 950;
+      line-height: 1;
+    }
+
+    .stage h2 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    .stage-copy {
+      min-height: 50px;
+      margin: 10px auto 0;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.55;
+    }
+
+    .speak-button {
+      min-height: 46px;
+      margin-top: 12px;
+      padding: 9px 18px;
+      border: 0;
+      border-radius: 999px;
+      color: #fff;
+      background: var(--coral);
+      box-shadow: 0 5px 0 oklch(0.45 0.12 35);
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .speak-button:focus-visible {
+      outline: 4px solid oklch(0.86 0.13 44);
+      outline-offset: 3px;
+    }
+
+    .tips {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .tip {
+      min-height: 70px;
+      padding: 13px;
+      border: 2px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tip strong {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--ink);
+      font-size: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .hero,
+      .board,
+      .tips {
+        grid-template-columns: 1fr;
+      }
+
+      .mascot {
+        width: 160px;
+        justify-self: center;
+      }
+
+      .stage {
+        position: static;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .game-shell {
+        width: min(100% - 20px, 1180px);
+        padding-top: 10px;
+      }
+
+      .hero,
+      .tile-panel,
+      .stage {
+        padding: 14px;
+      }
+
+      .hero h1 {
+        font-size: 28px;
+      }
+
+      .hero p,
+      .stage-copy {
+        font-size: 15px;
+      }
+
+      .tab-row {
+        gap: 10px;
+      }
+
+      .tab-button {
+        min-height: 56px;
+        font-size: 20px;
+      }
+
+      .tiles {
+        grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+        gap: 9px;
+      }
+
+      .pinyin-card {
+        min-height: 72px;
+      }
+
+      .pinyin-card span {
+        font-size: 25px;
+      }
+
+      .big-symbol {
+        font-size: 66px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <section class="hero" aria-labelledby="pageTitle">
+      <div>
+        <h1 id="pageTitle">拼音森林小游戏</h1>
+        <p>点一点绿色按钮，找到声母、韵母和声调。再点拼音卡片，它会变大并读出来，适合一年级孩子跟读练习。</p>
+        <a class="source-note" href="http://du.hanyupinyin.cn" target="_blank" rel="noopener">发音参考：du.hanyupinyin.cn</a>
+      </div>
+      <svg class="mascot" viewBox="0 0 220 220" role="img" aria-label="正在学习拼音的小树">
+        <rect x="40" y="92" width="140" height="92" rx="18" fill="#5ecb7a"/>
+        <circle cx="70" cy="88" r="42" fill="#54b96f"/>
+        <circle cx="118" cy="64" r="52" fill="#6fd58a"/>
+        <circle cx="158" cy="92" r="40" fill="#4fb66d"/>
+        <rect x="93" y="128" width="34" height="58" rx="8" fill="#8b5a2b"/>
+        <circle cx="86" cy="116" r="7" fill="#20313d"/>
+        <circle cx="134" cy="116" r="7" fill="#20313d"/>
+        <path d="M91 141c12 12 28 12 40 0" fill="none" stroke="#20313d" stroke-width="6" stroke-linecap="round"/>
+        <path d="M42 186h136" stroke="#2d8c58" stroke-width="10" stroke-linecap="round"/>
+        <text x="110" y="45" text-anchor="middle" fill="#20313d" font-size="25" font-weight="800">a o e</text>
+      </svg>
+    </section>
+
+    <nav class="tab-row" aria-label="拼音类型">
+      <button class="tab-button active" type="button" data-category="initials">声母</button>
+      <button class="tab-button" type="button" data-category="finals">韵母</button>
+      <button class="tab-button" type="button" data-category="tones">声调</button>
+    </nav>
+
+    <section class="board">
+      <section class="tile-panel" aria-labelledby="categoryTitle">
+        <div class="panel-title">
+          <h2 id="categoryTitle">声母乐园</h2>
+          <span class="badge" id="countBadge">23 个</span>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </section>
+
+      <aside class="stage" aria-live="polite">
+        <h2 id="stageTitle">先选一个拼音</h2>
+        <div class="big-card" id="bigCard" style="--active-color: var(--yellow);">
+          <div class="big-symbol" id="bigSymbol">b</div>
+        </div>
+        <p class="stage-copy" id="stageCopy">点击左边的小卡片，它会在这里放大。你也可以按“再听一次”反复跟读。</p>
+        <button class="speak-button" id="speakAgain" type="button">再听一次</button>
+      </aside>
+    </section>
+
+    <section class="tips" aria-label="练习提示">
+      <div class="tip"><strong>看一看</strong>先认清拼音形状，再点卡片。</div>
+      <div class="tip"><strong>听一听</strong>听完后跟着读一遍。</div>
+      <div class="tip"><strong>比一比</strong>同一组里找找容易混淆的读音。</div>
+    </section>
+  </main>
+
+  <script>
+    const categories = {
+      initials: {
+        title: "声母乐园",
+        description: "这是声母。读的时候短一点、轻一点。",
+        color: "var(--yellow)",
+        items: [
+          ["b", "玻"], ["p", "坡"], ["m", "摸"], ["f", "佛"],
+          ["d", "得"], ["t", "特"], ["n", "讷"], ["l", "勒"],
+          ["g", "哥"], ["k", "科"], ["h", "喝"],
+          ["j", "鸡"], ["q", "七"], ["x", "西"],
+          ["zh", "知"], ["ch", "吃"], ["sh", "师"], ["r", "日"],
+          ["z", "资"], ["c", "疵"], ["s", "丝"], ["y", "衣"], ["w", "乌"]
+        ]
+      },
+      finals: {
+        title: "韵母花园",
+        description: "这是韵母。读的时候口型要清楚。",
+        color: "var(--blue)",
+        items: [
+          ["a", "啊"], ["o", "喔"], ["e", "鹅"], ["i", "衣"], ["u", "乌"], ["ü", "迂"],
+          ["ai", "哀"], ["ei", "诶"], ["ui", "威"], ["ao", "熬"], ["ou", "欧"], ["iu", "优"],
+          ["ie", "耶"], ["üe", "约"], ["er", "儿"],
+          ["an", "安"], ["en", "恩"], ["in", "因"], ["un", "温"], ["ün", "晕"],
+          ["ang", "昂"], ["eng", "鞥"], ["ing", "英"], ["ong", "翁"]
+        ]
+      },
+      tones: {
+        title: "声调小山坡",
+        description: "这是四声和轻声。看声调图标，听音高变化。",
+        color: "var(--violet)",
+        items: [
+          ["mā", "妈"], ["má", "麻"], ["mǎ", "马"], ["mà", "骂"], ["ma", "吗"],
+          ["bā", "八"], ["bá", "拔"], ["bǎ", "把"], ["bà", "爸"],
+          ["pō", "坡"], ["pó", "婆"], ["pǒ", "叵"], ["pò", "破"],
+          ["dē", "嘚"], ["dé", "得"], ["dě", "得"], ["dè", "的"]
+        ]
+      }
+    };
+
+    const cardColors = [
+      "oklch(0.84 0.16 86)",
+      "oklch(0.82 0.12 151)",
+      "oklch(0.83 0.1 227)",
+      "oklch(0.84 0.11 330)",
+      "oklch(0.86 0.13 35)"
+    ];
+
+    const tilesEl = document.getElementById("tiles");
+    const titleEl = document.getElementById("categoryTitle");
+    const countBadge = document.getElementById("countBadge");
+    const stageTitle = document.getElementById("stageTitle");
+    const stageCopy = document.getElementById("stageCopy");
+    const bigCard = document.getElementById("bigCard");
+    const bigSymbol = document.getElementById("bigSymbol");
+    const speakAgain = document.getElementById("speakAgain");
+    const tabButtons = Array.from(document.querySelectorAll(".tab-button"));
+
+    let activeCategory = "initials";
+    let activeItem = { label: "b", speech: "玻" };
+
+    tabButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        activeCategory = button.dataset.category;
+        tabButtons.forEach((tab) => tab.classList.toggle("active", tab === button));
+        renderCategory();
+      });
+    });
+
+    speakAgain.addEventListener("click", () => speak(activeItem.speech));
+
+    renderCategory();
+    selectItem("b", "玻", false);
+
+    function renderCategory() {
+      const category = categories[activeCategory];
+      titleEl.textContent = category.title;
+      countBadge.textContent = `${category.items.length} 个`;
+      tilesEl.innerHTML = "";
+
+      category.items.forEach(([label, speech], index) => {
+        const button = document.createElement("button");
+        button.className = "pinyin-card";
+        button.type = "button";
+        button.style.setProperty("--card-color", cardColors[index % cardColors.length]);
+        button.innerHTML = `<span>${label}</span>`;
+        button.setAttribute("aria-label", `朗读 ${label}`);
+        button.addEventListener("click", () => selectItem(label, speech, true));
+        tilesEl.appendChild(button);
+      });
+
+      const [firstLabel, firstSpeech] = category.items[0];
+      selectItem(firstLabel, firstSpeech, false);
+    }
+
+    function selectItem(label, speech, shouldSpeak) {
+      activeItem = { label, speech };
+      const category = categories[activeCategory];
+      bigCard.style.setProperty("--active-color", category.color);
+      bigSymbol.textContent = label;
+      stageTitle.textContent = `我会读：${label}`;
+      stageCopy.textContent = `${category.description} 点卡片后，跟着声音读：${label}`;
+
+      Array.from(tilesEl.children).forEach((card) => {
+        card.classList.toggle("selected", card.textContent.trim() === label);
+      });
+
+      bigCard.classList.remove("pop");
+      requestAnimationFrame(() => {
+        bigCard.classList.add("pop");
+        window.setTimeout(() => bigCard.classList.remove("pop"), 190);
+      });
+
+      if (shouldSpeak) speak(speech);
+    }
+
+    function speak(text) {
+      if (!("speechSynthesis" in window)) {
+        stageCopy.textContent = "当前浏览器不支持自动朗读，可以打开页面上方的参考网站听标准发音。";
+        return;
+      }
+
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "zh-CN";
+      utterance.rate = 0.72;
+      utterance.pitch = 1.1;
+      utterance.volume = 1;
+
+      const voices = window.speechSynthesis.getVoices();
+      const zhVoice = voices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith("zh"));
+      if (zhVoice) utterance.voice = zhVoice;
+
+      window.speechSynthesis.speak(utterance);
+    }
+  </script>
+</body>
+</html>
